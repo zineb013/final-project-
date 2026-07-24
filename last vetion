@@ -1,0 +1,335 @@
+import sys
+from PyQt5.QtWidgets import (QApplication, QMainWindow, QWidget, QVBoxLayout, 
+                             QHBoxLayout, QLabel, QPushButton, QFrame, 
+                             QStackedWidget, QLineEdit, QTableWidget, 
+                             QTableWidgetItem, QHeaderView)
+from PyQt5.QtCore import Qt
+from PyQt5.QtGui import QFont
+
+class BioGrowthApp(QMainWindow):
+    def __init__(self):
+        super().__init__()
+        self.setWindowTitle("BioChild - Dynamic Child Growth & Health Tracker")
+        self.setGeometry(100, 100, 980, 650)
+        self.setStyleSheet("background-color: #f8fafc;")
+
+        # Dynamic Variables
+        self.reset_data()
+
+        self.initUI()
+
+    def reset_data(self):
+        """Reset all values to initial state"""
+        self.patient_name = "Child 1"
+        self.age = 10
+        self.weight = 30.0 # kg
+        self.height = 135.0 # cm
+        self.bmi = 0.0
+        self.water_needs = 0.0
+        self.calories_needs = 0
+        self.sleep_hours = ""
+        self.max_sugar = ""
+        self.screen_time = ""
+
+    def initUI(self):
+        main_widget = QWidget(self)
+        self.setCentralWidget(main_widget)
+        main_layout = QHBoxLayout(main_widget)
+        main_layout.setContentsMargins(0, 0, 0, 0)
+        main_layout.setSpacing(0)
+
+        # ---------------- 1. SIDEBAR MENU ----------------
+        sidebar = QFrame(self)
+        sidebar.setFixedWidth(220)
+        sidebar.setStyleSheet("background-color: #0284c7;") # Medical Blue
+        sidebar_layout = QVBoxLayout(sidebar)
+        sidebar_layout.setContentsMargins(15, 25, 15, 25)
+
+        brand = QLabel("BioChild Health", sidebar)
+        brand.setFont(QFont("Segoe UI", 16, QFont.Bold))
+        brand.setStyleSheet("color: #ffffff; margin-bottom: 25px;")
+        brand.setAlignment(Qt.AlignCenter)
+        sidebar_layout.addWidget(brand)
+
+        self.btn_page1 = QPushButton(" Child Input Data", sidebar)
+        self.btn_page2 = QPushButton(" Growth & Lifestyle", sidebar)
+        self.btn_page3 = QPushButton(" Health Report", sidebar)
+
+        menu_style = """
+            QPushButton {
+                color: #e0f2fe;
+                background-color: transparent;
+                text-align: left;
+                padding: 12px;
+                font-size: 13px;
+                font-weight: bold;
+                border: none;
+                border-radius: 6px;
+            }
+            QPushButton:hover {
+                background-color: #0369a1;
+                color: #ffffff;
+            }
+        """
+        for btn in (self.btn_page1, self.btn_page2, self.btn_page3):
+            btn.setStyleSheet(menu_style)
+            sidebar_layout.addWidget(btn)
+
+        sidebar_layout.addStretch()
+
+        # Reset Button in Sidebar
+        self.btn_reset = QPushButton(" Reset / New Child", sidebar)
+        self.btn_reset.setStyleSheet("""
+            QPushButton {
+                background-color: #ef4444;
+                color: white;
+                font-size: 12px;
+                font-weight: bold;
+                padding: 10px;
+                border-radius: 6px;
+            }
+            QPushButton:hover {
+                background-color: #dc2626;
+            }
+        """)
+        self.btn_reset.clicked.connect(self.clear_all_data)
+        sidebar_layout.addWidget(self.btn_reset)
+
+        main_layout.addWidget(sidebar)
+
+        # ---------------- 2. PAGES (STACKED WIDGET) ----------------
+        self.pages = QStackedWidget(self)
+        main_layout.addWidget(self.pages)
+
+        self.create_input_page()
+        self.create_metrics_page()
+        self.create_report_page()
+
+        self.btn_page1.clicked.connect(lambda: self.pages.setCurrentIndex(0))
+        self.btn_page2.clicked.connect(lambda: self.pages.setCurrentIndex(1))
+        self.btn_page3.clicked.connect(lambda: self.pages.setCurrentIndex(2))
+
+    # ---------------- PAGE 1: CHILD INPUT DATA ----------------
+    def create_input_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(40, 30, 40, 30)
+
+        title = QLabel("Child Growth & Comprehensive Health Assessment", page)
+        title.setFont(QFont("Segoe UI", 16, QFont.Bold))
+        title.setStyleSheet("color: #0f172a;")
+
+        desc = QLabel("Enter child's measurements to dynamically calculate BMI, calories, water, sleep, max sugar, and screen time limits.", page)
+        desc.setFont(QFont("Segoe UI", 10))
+        desc.setStyleSheet("color: #64748b;")
+        desc.setWordWrap(True)
+
+        # Form Inputs
+        self.input_name = QLineEdit(page)
+        self.input_name.setPlaceholderText("Child Name")
+        
+        self.input_age = QLineEdit(page)
+        self.input_age.setPlaceholderText("Age (years)")
+
+        self.input_weight = QLineEdit(page)
+        self.input_weight.setPlaceholderText("Weight (kg)")
+
+        self.input_height = QLineEdit(page)
+        self.input_height.setPlaceholderText("Height (cm)")
+
+        field_style = "padding: 10px; border: 1px solid #cbd5e1; border-radius: 6px; background: white;"
+        for field in (self.input_name, self.input_age, self.input_weight, self.input_height):
+            field.setStyleSheet(field_style)
+
+        btn_save = QPushButton("Process Child Health Profile", page)
+        btn_save.setFont(QFont("Segoe UI", 11, QFont.Bold))
+        btn_save.setStyleSheet("background-color: #0284c7; color: white; padding: 12px; border-radius: 6px;")
+        btn_save.clicked.connect(self.process_profile)
+
+        layout.addWidget(title)
+        layout.addWidget(desc)
+        layout.addSpacing(15)
+        layout.addWidget(self.input_name)
+        layout.addWidget(self.input_age)
+        layout.addWidget(self.input_weight)
+        layout.addWidget(self.input_height)
+        layout.addSpacing(15)
+        layout.addWidget(btn_save)
+        layout.addStretch()
+        self.pages.addWidget(page)
+
+    def process_profile(self):
+        if self.input_name.text():
+            self.patient_name = self.input_name.text()
+        try:
+            self.age = float(self.input_age.text()) if self.input_age.text() else 10
+            self.weight = float(self.input_weight.text()) if self.input_weight.text() else 30.0
+            self.height = float(self.input_height.text()) if self.input_height.text() else 135.0
+        except ValueError:
+            pass
+
+        self.lbl_active_patient.setText(f"Active Child Profile: {self.patient_name} ({int(self.age)} yrs)")
+        self.pages.setCurrentIndex(1)
+
+    # ---------------- PAGE 2: DYNAMIC METRICS ----------------
+    def create_metrics_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(40, 20, 40, 20)
+
+        self.lbl_active_patient = QLabel(f"Active Child Profile: {self.patient_name}", page)
+        self.lbl_active_patient.setFont(QFont("Segoe UI", 13, QFont.Bold))
+        self.lbl_active_patient.setStyleSheet("color: #0f172a;")
+
+        btn_compute = QPushButton("Calculate Full Dynamic Health & Lifestyle Plan", page)
+        btn_compute.setFont(QFont("Segoe UI", 11, QFont.Bold))
+        btn_compute.setStyleSheet("background-color: #10b981; color: white; padding: 10px; border-radius: 6px;")
+        btn_compute.clicked.connect(self.calculate_metrics)
+
+        # Output Cards
+        self.card_bmi = QLabel("Body Mass Index (BMI): -- kg/m²", page)
+        self.card_calories = QLabel("Recommended Daily Energy: -- kcal/day", page)
+        self.card_water = QLabel("Recommended Daily Water Intake: -- L/day", page)
+        self.card_sleep = QLabel("Recommended Sleep Duration: -- Hours/night", page)
+        self.card_sugar_screen = QLabel("Max Sugar Limit: --  |  Max Screen Time: --", page)
+
+        card_style = "background-color: #ffffff; border: 1px solid #e2e8f0; padding: 10px 15px; border-radius: 6px; font-weight: bold; font-size: 13px; color: #0f172a;"
+        for card in (self.card_bmi, self.card_calories, self.card_water, self.card_sleep, self.card_sugar_screen):
+            card.setStyleSheet(card_style)
+
+        layout.addWidget(self.lbl_active_patient)
+        layout.addSpacing(5)
+        layout.addWidget(btn_compute)
+        layout.addSpacing(10)
+        layout.addWidget(self.card_bmi)
+        layout.addWidget(self.card_calories)
+        layout.addWidget(self.card_water)
+        layout.addWidget(self.card_sleep)
+        layout.addWidget(self.card_sugar_screen)
+        layout.addStretch()
+        self.pages.addWidget(page)
+
+    def calculate_metrics(self):
+        # 1. Dynamic BMI Calculation
+        height_m = self.height / 100.0
+        self.bmi = round(self.weight / (height_m ** 2), 2)
+
+        # 2. Dynamic Calories Needs (Adjusts with Age & Weight)
+        if self.age <= 5:
+            self.calories_needs = int(self.weight * 60)
+        elif self.age <= 12:
+            self.calories_needs = int(self.weight * 50)
+        else:
+            self.calories_needs = int(self.weight * 40)
+
+        # 3. Dynamic Water Intake (~35ml per kg)
+        self.water_needs = round((self.weight * 35) / 1000.0, 2)
+
+        # 4. Dynamic Sleep Duration based on Age
+        if self.age <= 5:
+            self.sleep_hours = "10 - 13 Hours"
+        elif self.age <= 12:
+            self.sleep_hours = "9 - 12 Hours"
+        else:
+            self.sleep_hours = "8 - 10 Hours"
+
+        # 5. Dynamic Sugar & Screen Time Limits based on Age
+        if self.age <= 5:
+            self.max_sugar = "< 19g/day"
+            self.screen_time = "≤ 1 Hour/day"
+        else:
+            self.max_sugar = "< 25g/day"
+            self.screen_time = "≤ 2 Hours/day"
+
+        self.card_bmi.setText(f"Body Mass Index (BMI): {self.bmi} kg/m²")
+        self.card_calories.setText(f"Estimated Daily Energy Need: ~{self.calories_needs} kcal/day")
+        self.card_water.setText(f"Recommended Daily Water Intake: {self.water_needs} Liters/day")
+        self.card_sleep.setText(f"Recommended Sleep Duration: {self.sleep_hours} per night")
+        self.card_sugar_screen.setText(f"Max Sugar Limit: {self.max_sugar}  |  Max Screen Time: {self.screen_time}")
+
+        self.update_report_table()
+
+    # ---------------- PAGE 3: REPORT FOR PARENTS ----------------
+    def create_report_page(self):
+        page = QWidget()
+        layout = QVBoxLayout(page)
+        layout.setContentsMargins(30, 20, 30, 20)
+
+        title = QLabel("Parent Health Summary & Dynamic Guidelines", page)
+        title.setFont(QFont("Segoe UI", 14, QFont.Bold))
+        title.setStyleSheet("color: #0f172a;")
+        layout.addWidget(title)
+
+        # 7 Comprehensive Dynamic Columns
+        self.table = QTableWidget(0, 7, page)
+        self.table.setHorizontalHeaderLabels(["Child Name", "BMI", "Calories", "Water", "Sleep", "Growth Assessment", "Detailed Parent Advice"])
+        
+        self.table.horizontalHeader().setSectionResizeMode(QHeaderView.Interactive)
+        self.table.horizontalHeader().setSectionResizeMode(0, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(1, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(2, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(3, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(4, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(5, QHeaderView.ResizeToContents)
+        self.table.horizontalHeader().setSectionResizeMode(6, QHeaderView.Stretch)
+        
+        self.table.setWordWrap(True)
+        self.table.setStyleSheet("background-color: white; border: 1px solid #cbd5e1;")
+        layout.addWidget(self.table)
+
+        self.pages.addWidget(page)
+
+    def update_report_table(self):
+        self.table.setRowCount(0)
+        row = self.table.rowCount()
+        self.table.insertRow(row)
+
+        if self.bmi < 18.5:
+            growth_status = "Underweight Range"
+            advice = f"Focus: Provide protein-rich meals (~{self.calories_needs} kcal/day). Limit screen time ({self.screen_time}) and ensure {self.sleep_hours} of restful sleep."
+        elif self.bmi <= 24.9:
+            growth_status = "Healthy Growth Balance"
+            advice = f"Excellent Balance: Maintain active play (60 mins/day), restrict added sugars ({self.max_sugar}), limit screens ({self.screen_time}), and drink {self.water_needs}L of water daily."
+        else:
+            growth_status = "Above Average Weight"
+            advice = f"Action Plan: Encourage outdoor active games, reduce sugary drinks ({self.max_sugar}), limit screens ({self.screen_time}), and stay hydrated."
+
+        self.table.setItem(row, 0, QTableWidgetItem(self.patient_name))
+        self.table.setItem(row, 1, QTableWidgetItem(f"{self.bmi}"))
+        self.table.setItem(row, 2, QTableWidgetItem(f"{self.calories_needs} kcal"))
+        self.table.setItem(row, 3, QTableWidgetItem(f"{self.water_needs} L/day"))
+        self.table.setItem(row, 4, QTableWidgetItem(self.sleep_hours))
+        self.table.setItem(row, 5, QTableWidgetItem(growth_status))
+        self.table.setItem(row, 6, QTableWidgetItem(advice))
+
+        self.table.setRowHeight(row, 85)
+
+    def clear_all_data(self):
+        """Function to reset inputs, cards, table, and return to page 1"""
+        self.reset_data()
+        
+        # Clear Input Fields
+        self.input_name.clear()
+        self.input_age.clear()
+        self.input_weight.clear()
+        self.input_height.clear()
+
+        # Reset Labels & Cards
+        self.lbl_active_patient.setText("Active Child Profile: Child 1")
+        self.card_bmi.setText("Body Mass Index (BMI): -- kg/m²")
+        self.card_calories.setText("Recommended Daily Energy: -- kcal/day")
+        self.card_water.setText("Recommended Daily Water Intake: -- L/day")
+        self.card_sleep.setText("Recommended Sleep Duration: -- Hours/night")
+        self.card_sugar_screen.setText("Max Sugar Limit: --  |  Max Screen Time: --")
+
+        # Clear Table
+        self.table.setRowCount(0)
+
+        # Switch back to Page 1
+        self.pages.setCurrentIndex(0)
+
+if __name__ == "__main__":
+    app = QApplication(sys.argv)
+    window = BioGrowthApp()
+    window.show()
+    sys.exit(app.exec_())
